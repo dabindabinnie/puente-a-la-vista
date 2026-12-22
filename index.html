@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Puente a la vista · juego de mesa léxico</title>
+<meta name="claude:search" content="Juego de mesa digital para proyectar en clase de español B1: tres equipos recorren un tablero de Barcelona a Granada y en cada casilla responden una carta sobre léxico de viajes (palabras, colocaciones, errores para corregir y situaciones) con las 20 unidades léxicas seleccionadas, con imprevistos, dado y temporizador.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: juego de clase proyectado, alegre y claro, legible desde el fondo del aula.
+   IDEA: un viaje por carretera de Barcelona a Granada; cada casilla es una parada con un reto léxico.
+   COLOUR and TYPE: azul noche y amarillo del escape room; cuatro colores de categoría siempre acompañados de su nombre; Barlow Condensed + Barlow.
+   LAYOUT: tablero a la izquierda, marcador y dado a la derecha; las cartas se abren encima. */
+:root{--night:#0e1a2b;--yel:#ffc72c;--paper:#f6f3ea;--ink:#14213d;--soft:#55627a;--line:#d8d2c2;
+--pal:#3d7fcc;--col:#2f9461;--com:#f2c230;--loc:#d9434a;--imp:#7d889c;
+--t1:#ff7a2f;--t2:#8b5cf6;--t3:#ec4899}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{margin:0;height:100%}
+body{background:var(--paper);color:var(--ink);font:18px/1.45 Barlow,system-ui,sans-serif}
+h1,h2,h3,.cond{font-family:"Barlow Condensed",Barlow,sans-serif;line-height:1.05;margin:0}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;border-radius:12px;border:2px solid transparent;padding:10px 20px;font-weight:600;min-height:48px}
+:focus-visible{outline:3px solid var(--yel);outline-offset:2px}
+.primary{background:var(--yel);color:var(--night)}
+.ghost{background:transparent;border-color:var(--line)}
+.dark .ghost{border-color:#3b4b66;color:#fff}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+.top{background:var(--night);color:#fff;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:12px clamp(14px,3vw,32px)}
+.top h1{font-size:clamp(28px,3.4vw,44px);letter-spacing:.02em}
+.top h1 b{color:var(--yel);font-weight:700}
+.top .acts{display:flex;gap:10px}
+
+.wrap{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:22px;padding:20px clamp(14px,3vw,32px);align-items:start}
+@media(max-width:980px){.wrap{grid-template-columns:minmax(0,1fr)}}
+.board{background:#fffdf8;border:2px solid var(--line);border-radius:22px;padding:10px}
+.board svg{width:100%;height:auto;display:block}
+.cell text{font-family:"Barlow Condensed",sans-serif}
+.tok{transition:transform .22s ease}
+.tok.now circle.halo{animation:pulse 1.2s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.15}}
+
+.side{display:flex;flex-direction:column;gap:14px}
+.panel{background:#fff;border:2px solid var(--line);border-radius:18px;padding:16px}
+.team{display:grid;grid-template-columns:44px 1fr auto;gap:12px;align-items:center;padding:10px 12px;border-radius:14px;border:2px solid transparent}
+.team.now{border-color:var(--night);background:#fff8df}
+.badge{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;color:#fff;font-family:"Barlow Condensed";font-weight:700;font-size:22px;border:3px solid #fff;box-shadow:0 0 0 2px var(--night)}
+.team .nm{font-weight:600;font-size:20px;line-height:1.1}
+.team .meta{font-size:15px;color:var(--soft)}
+.team .pts{font-family:"Barlow Condensed";font-weight:700;font-size:26px;text-align:right;line-height:1}
+.team .pts small{display:block;font-family:Barlow;font-weight:500;font-size:13px;color:var(--soft)}
+.bar{height:8px;border-radius:4px;background:#ece7da;margin-top:6px;overflow:hidden}.bar i{display:block;height:100%;background:var(--night);transition:width .3s}
+.turn{font-size:15px;color:var(--soft);margin:0 0 6px}
+.turn b{display:block;font-family:"Barlow Condensed";font-size:32px;color:var(--ink);line-height:1.05}
+.diceRow{display:flex;align-items:center;gap:16px;margin-top:10px}
+.die{width:84px;height:84px;flex:none;border-radius:18px;background:#fff;border:3px solid var(--night);display:grid;place-items:center}
+.die svg{width:70px;height:70px}
+.die.roll{animation:shake .5s linear}
+@keyframes shake{25%{transform:rotate(-14deg)}50%{transform:rotate(10deg)}75%{transform:rotate(-6deg)}}
+#rollBtn{flex:1;font-size:22px;min-height:64px}
+.msg{min-height:1.4em;margin:10px 0 0;font-weight:600}
+.legend{display:grid;gap:8px;font-size:16px}
+.legend div{display:flex;align-items:center;gap:10px}
+.sw{width:22px;height:22px;border-radius:6px;flex:none;border:2px solid rgba(0,0,0,.15)}
+
+.overlay{position:fixed;inset:0;background:rgba(10,18,32,.72);display:grid;place-items:center;z-index:20;padding:18px}
+.card{width:min(860px,100%);background:#fffdf8;border-radius:24px;overflow:hidden;border:3px solid var(--night)}
+.card .hd{padding:18px 26px;display:flex;justify-content:space-between;align-items:center;gap:12px;color:#fff}
+.card .hd h2{font-size:clamp(30px,3.6vw,44px)}
+.card .hd .who{font-size:18px;font-weight:600;opacity:.95;text-align:right}
+.card .bd{padding:24px 28px 26px}
+.task{font-size:20px;color:var(--soft);margin:0 0 10px;font-weight:600}
+.q{font-size:clamp(28px,3.2vw,40px);line-height:1.25;margin:0 0 18px;font-weight:500}
+.q em{font-style:normal;background:#fff1c2;padding:0 6px;border-radius:6px}
+.sol{font-size:clamp(24px,2.6vw,32px);background:#eef6f0;border-left:6px solid var(--col);padding:12px 16px;border-radius:0;margin:0 0 16px}
+.sol small{display:block;font-size:18px;color:var(--soft);margin-top:4px}
+.timer{display:flex;align-items:center;gap:14px;margin:0 0 18px}
+.timer .tb{flex:1;height:12px;border-radius:6px;background:#ece7da;overflow:hidden}.timer .tb i{display:block;height:100%;background:var(--night);transition:width 1s linear}
+.timer .tb i.low{background:var(--loc)}
+.timer span{font-family:"Barlow Condensed";font-weight:700;font-size:34px;min-width:72px;text-align:right}
+.btns{display:flex;flex-wrap:wrap;gap:12px}
+.ok{background:var(--col);color:#fff}.ko{background:var(--loc);color:#fff}
+.btns button{font-size:20px;min-height:56px}
+.keys{font-size:14px;color:var(--soft);margin:12px 0 0}
+
+.setup{max-width:900px;margin:28px auto;padding:0 18px}
+.setup .panel{padding:26px}
+.setup h2{font-size:clamp(34px,4.4vw,54px);margin-bottom:8px}
+.setup p{color:var(--soft);margin:0 0 18px;max-width:64ch}
+.names{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:0 0 18px}
+@media(max-width:700px){.names{grid-template-columns:minmax(0,1fr)}}
+.names label{display:grid;gap:6px;font-weight:600}
+.names input{min-height:48px;padding:8px 12px;border-radius:12px;border:2px solid var(--line);background:#fff}
+.opts{display:flex;flex-wrap:wrap;gap:18px;align-items:center;margin:0 0 20px}
+.opts select{min-height:48px;padding:6px 10px;border-radius:12px;border:2px solid var(--line);background:#fff}
+.rules{margin:0;padding-left:22px}.rules li{margin:0 0 6px}
+.win h2{font-size:clamp(40px,5vw,64px);margin:0 0 6px}
+.rank{list-style:none;padding:0;margin:16px 0 22px;display:grid;gap:10px}
+.rank li{display:grid;grid-template-columns:52px 44px 1fr auto;align-items:center;gap:12px;font-size:22px;background:#fff;border:2px solid var(--line);border-radius:14px;padding:10px 14px}
+.rank .pos{font-family:"Barlow Condensed";font-weight:700;font-size:34px}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--night);color:#fff;padding:12px 22px;border-radius:14px;font-weight:600;z-index:30;font-size:20px}
+</style>
+</head>
+<body>
+<header class="top">
+  <h1>Puente a la vista · <b>Barcelona → Granada</b></h1>
+  <div class="acts"><button class="ghost" id="rulesBtn" style="color:#fff;border-color:#3b4b66">Reglas</button><button class="ghost" id="endBtn" style="color:#fff;border-color:#3b4b66" hidden>Terminar partida</button></div>
+</header>
+
+<section class="setup" id="setup">
+  <div class="panel">
+    <h2>¡Nos vamos de puente!</h2>
+    <p>Tres equipos viajan de Barcelona a Granada. En cada casilla hay un reto con las unidades léxicas del viaje. Gana el primer equipo que llega a Granada.</p>
+    <form id="setupForm">
+      <div class="names">
+        <label><span><span class="sw" style="display:inline-block;vertical-align:-4px;background:var(--t1)"></span> Equipo 1</span><input id="n1" maxlength="18" value="Los Mochileros"></label>
+        <label><span><span class="sw" style="display:inline-block;vertical-align:-4px;background:var(--t2)"></span> Equipo 2</span><input id="n2" maxlength="18" value="Los Trotamundos"></label>
+        <label><span><span class="sw" style="display:inline-block;vertical-align:-4px;background:var(--t3)"></span> Equipo 3</span><input id="n3" maxlength="18" value="Los Exploradores"></label>
+      </div>
+      <div class="opts">
+        <label>Tiempo para responder cada carta
+          <select id="secs"><option value="30">30 segundos</option><option value="45" selected>45 segundos</option><option value="60">60 segundos</option><option value="0">Sin límite</option></select>
+        </label>
+      </div>
+      <button class="primary" type="submit" style="font-size:22px;min-height:60px;padding:10px 32px">Empezar el viaje</button>
+    </form>
+  </div>
+</section>
+
+<main class="wrap" id="game" hidden>
+  <div class="board"><svg id="boardSvg" viewBox="0 0 1000 640" role="img" aria-label="Tablero de 30 casillas de Barcelona a Granada"></svg></div>
+  <aside class="side">
+    <div class="panel">
+      <p class="turn">Turno de<b id="turnName">—</b></p>
+      <div class="diceRow"><div class="die" id="die" aria-live="polite"></div><button class="primary" id="rollBtn">Tirar el dado</button></div>
+      <p class="msg" id="msg" aria-live="polite"></p>
+    </div>
+    <div class="panel" id="teams"></div>
+    <div class="panel legend" id="legend"></div>
+  </aside>
+</main>
+
+<div class="overlay" id="cardOv" hidden>
+  <div class="card" role="dialog" aria-modal="true" aria-labelledby="cardTitle">
+    <div class="hd" id="cardHd"><h2 id="cardTitle">—</h2><div class="who" id="cardWho"></div></div>
+    <div class="bd">
+      <p class="task" id="cardTask"></p>
+      <p class="q" id="cardQ"></p>
+      <div class="timer" id="timer"><div class="tb"><i id="tbar"></i></div><span id="tnum"></span></div>
+      <div class="sol" id="sol" hidden></div>
+      <div class="btns" id="judge">
+        <button class="ghost" id="solBtn">Ver solución</button>
+        <button class="ok" id="okBtn">Correcto: os quedáis</button>
+        <button class="ko" id="koBtn">Incorrecto: volvéis atrás</button>
+      </div>
+      <div class="btns" id="fxBtns" hidden><button class="primary" id="fxBtn">Seguir</button></div>
+      <p class="keys" id="keys">Teclas: S solución · C correcto · I incorrecto</p>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="rulesOv" hidden>
+  <div class="card" role="dialog" aria-modal="true" aria-labelledby="rulesTitle">
+    <div class="hd" style="background:var(--night)"><h2 id="rulesTitle">Reglas</h2></div>
+    <div class="bd">
+      <ol class="rules">
+        <li>Por turnos, cada equipo tira el dado y avanza.</li>
+        <li>El color de la casilla dice qué tipo de reto toca: <b>azul</b> palabras, <b>verde</b> colocaciones, <b>amarillo</b> corregir un error y <b>rojo</b> situaciones.</li>
+        <li>El equipo responde antes de que se acabe el tiempo. Solo habla un portavoz.</li>
+        <li>Respuesta correcta: el equipo se queda en la casilla. Incorrecta: vuelve a donde estaba.</li>
+        <li>Las casillas <b>grises</b> son imprevistos del viaje: pueden ayudar o fastidiar.</li>
+        <li>Gana el primer equipo que llega a Granada. Si se acaba la clase, gana el que esté más cerca.</li>
+        <li>El profesor decide si la respuesta es correcta y puede mostrar la solución.</li>
+      </ol>
+      <div class="btns" style="margin-top:18px"><button class="primary" id="rulesClose">Entendido</button></div>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="winOv" hidden>
+  <div class="card win" role="dialog" aria-modal="true" aria-labelledby="winTitle">
+    <div class="hd" style="background:var(--night)"><h2 id="winTitle">¡Llegada a Granada!</h2></div>
+    <div class="bd">
+      <p class="task" id="winSub"></p>
+      <ol class="rank" id="rank"></ol>
+      <div class="btns"><button class="primary" id="againBtn">Jugar otra vez</button></div>
+    </div>
+  </div>
+</div>
+<div class="toast" id="toast" hidden></div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const shuf=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+
+const CAT={
+ pal:{name:"Palabras",label:"Palabra",color:"#3d7fcc",ink:"#fff",task:"Leed la definición o la frase y decid la palabra."},
+ col:{name:"Colocaciones",label:"Colocación",color:"#2f9461",ink:"#fff",task:"Completad la combinación y decid una frase con ella."},
+ com:{name:"Corregir el error",label:"Error",color:"#f2c230",ink:"#14213d",task:"Encontrad y corregid el error."},
+ loc:{name:"Situaciones",label:"Situación",color:"#d9434a",ink:"#fff",task:"Usad una unidad léxica adecuada a la situación."},
+ imp:{name:"Imprevisto",label:"¡Imprevisto!",color:"#7d889c",ink:"#fff"}
+};
+const CARDS={
+ pal:[
+  ["El plan del viaje, día a día: qué ciudades visitas y qué haces cada día.","el itinerario"],
+  ["Antes de ir a México, organizamos el ___: lunes, Ciudad de México; martes, Puebla…","el itinerario"],
+  ["El viaje del aeropuerto al hotel en autobús o en taxi. A veces está incluido en el paquete.","el traslado"],
+  ["«El precio incluye el vuelo, el hotel y el ___ al aeropuerto.»","el traslado"],
+  ["El sitio donde duermes cuando viajas: un hotel, un hostal, un apartamento…","el alojamiento"],
+  ["En agosto es difícil encontrar ___ barato en la costa.","el alojamiento"],
+  ["Olvidarte del trabajo, del estrés y del móvil durante unos días.","desconectar"],
+  ["«Necesito unas vacaciones en la montaña para ___ de todo.»","desconectar"]
+ ],
+ col:[
+  ["___ <em>una escapada</em> de fin de semana a Teruel","hacer una escapada"],
+  ["<em>facturar</em> ___","el equipaje / la maleta"],
+  ["<em>reservar</em> con ___ (mucho tiempo antes)","reservar con antelación"],
+  ["Para subir al avión necesitas la <em>tarjeta</em> ___.","tarjeta de embarque"],
+  ["Antes de salir tienes que ___ <em>la maleta</em>.","hacer la maleta"],
+  ["Solo una mochila pequeña: viajas con <em>equipaje</em> ___.","equipaje de mano"],
+  ["<em>alojarse</em> ___ un hostal del centro","alojarse en","Es una colocación gramatical: el verbo pide la preposición."],
+  ["Si te pones enfermo en el viaje, te ayuda el <em>seguro</em> ___.","seguro de viaje"],
+  ["El hotel no tiene habitaciones libres: <em>está</em> ___.","está completo"],
+  ["No puedes ir: tienes que ___ <em>la reserva</em>.","anular la reserva"],
+  ["<em>cancelación</em> ___ (si anulas, no pagas nada)","cancelación gratuita"],
+  ["___ <em>turismo</em> por las ciudades del norte","hacer turismo"],
+  ["___ <em>una excursión</em> de un día a la Alpujarra","hacer una excursión"],
+  ["una <em>visita</em> ___ por la Alhambra (con guía)","una visita guiada"],
+  ["Este fin de semana llega una <em>ola</em> ___: 40 grados.","ola de calor"]
+ ],
+ com:[
+  ["«No encuentro mi tarjeta de <em>embarcar</em>.»","la tarjeta de embarque"],
+  ["«¿Has contratado el seguro <em>del</em> viaje?»","el seguro de viaje"],
+  ["«Esta noche tengo que <em>poner</em> la maleta.»","hacer la maleta"],
+  ["«El sábado vamos a <em>tomar</em> una excursión a Montserrat.»","hacer una excursión"],
+  ["«Lo siento, el hotel está <em>entero</em> este fin de semana.»","está completo"],
+  ["«Queremos alojarnos <em>a</em> un hotel cerca de la playa.»","alojarnos en"],
+  ["«Es mejor reservar <em>con anticipo</em>.»","reservar con antelación"],
+  ["«El viernes es festivo: ¿salimos <em>del</em> puente?»","salir de puente"],
+  ["«Mañana hay una visita <em>guiadora</em> por el casco antiguo.»","una visita guiada"],
+  ["«Este verano queremos hacer <em>el</em> turismo por Galicia.»","hacer turismo"]
+ ],
+ loc:[
+  ["El jueves es fiesta y el viernes no trabajáis. Proponed un viaje de cuatro días.","salir de puente","«¿Y si salimos de puente a…?»"],
+  ["Explicad a un compañero extranjero qué significa «salir de puente» y decid una frase.","Aprovechar un festivo junto al fin de semana para irse de viaje."],
+  ["Vuestro amigo trabaja mucho y está muy estresado. Dadle un consejo para las vacaciones.","desconectar","«Tienes que desconectar unos días.»"],
+  ["Queréis ir a Granada pero no estáis seguros de las fechas. ¿Qué tipo de reserva buscáis?","una reserva con cancelación gratuita"],
+  ["Llamáis al hotel para cancelar porque no podéis viajar. ¿Qué decís?","«Quería anular la reserva.»"],
+  ["Sois recepcionistas. Un cliente pide una habitación para esta noche, pero no queda ninguna.","«Lo siento, estamos completos.»"],
+  ["Una amiga viaja a Sevilla en julio y van a hacer 44 grados. Aconsejadle.","ola de calor","«Cuidado, que hay una ola de calor: bebe mucha agua.»"],
+  ["Vuestro amigo viaja a Tailandia y no ha pensado en los médicos. Aconsejadle.","contratar un seguro de viaje"],
+  ["Sois guías. Explicad al grupo el plan de los tres días en Granada.","el itinerario","«Este es el itinerario: el primer día…»"],
+  ["Contad a otro equipo qué hacéis el primer día en una ciudad nueva.","hacer turismo / hacer una visita guiada"],
+ ["Vuestra maleta pesa 20 kilos y no cabe en la cabina del avión. ¿Qué tenéis que hacer en el aeropuerto?","facturar el equipaje"],
+ ["Vuestro billete es la tarifa más barata: solo podéis llevar una mochila pequeña. ¿Cómo se llama ese equipaje?","el equipaje de mano"]
+ ],
+ imp:[
+  {t:"¡Ola de calor!",d:"Hace 42 grados y os quedáis en la piscina del hotel. Perdéis el próximo turno.",fx:"skip"},
+  {t:"Habéis perdido la tarjeta de embarque",d:"Volvéis al aeropuerto a buscarla. Retroceded 3 casillas.",fx:"move",n:-3},
+  {t:"Cancelación gratuita",d:"Cambiáis de plan sin pagar nada. Volved a tirar el dado.",fx:"again"},
+  {t:"El hotel está completo",d:"Tenéis que buscar otro alojamiento. Retroceded 2 casillas.",fx:"move",n:-2},
+  {t:"¡Traslado incluido!",d:"Un autobús os lleva gratis. Avanzad 2 casillas.",fx:"move",n:2},
+  {t:"Vuelo con retraso",d:"Esperáis tres horas en el aeropuerto. Perdéis el próximo turno.",fx:"skip"},
+  {t:"Habéis reservado con antelación",d:"Todo os sale más barato. Avanzad 1 casilla.",fx:"move",n:1}
+ ]
+};
+const PATTERN=["pal","col","com","col","loc","imp"];
+const LAST=31;
+const CELLS=Array.from({length:LAST+1},(_,i)=>i===0?"start":i===LAST?"end":PATTERN[(i-1)%PATTERN.length]);
+const CITIES={0:"Barcelona",5:"Tarragona",11:"Valencia",17:"Alicante",23:"Murcia",28:"Guadix",31:"Granada"};
+const TEAMC=["#ff7a2f","#8b5cf6","#ec4899"];
+const OFF=[[-26,-26],[26,-26],[0,24]];
+
+function xy(i){const r=Math.floor(i/8);let c=i%8;if(r%2)c=7-c;return [70+c*123,80+r*158]}
+
+const G={teams:[],turn:0,secs:45,decks:{},phase:"setup",timer:null,left:0,card:null};
+
+function deck(cat){if(!G.decks[cat]||!G.decks[cat].length)G.decks[cat]=shuf(CARDS[cat]);return G.decks[cat].pop()}
+
+function drawBoard(){
+ const s=$("boardSvg");let h="";
+ const pts=CELLS.map((_,i)=>xy(i).join(",")).join(" ");
+ h+=`<polyline points="${pts}" fill="none" stroke="#d8d2c2" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>`;
+ CELLS.forEach((k,i)=>{const [x,y]=xy(i);
+  if(k==="start"||k==="end"){
+   h+=`<g class="cell"><rect x="${x-56}" y="${y-56}" width="112" height="112" rx="18" fill="#0e1a2b"/><text x="${x}" y="${y-22}" text-anchor="middle" fill="#ffc72c" font-size="24" font-weight="700">${k==="start"?"SALIDA":"LLEGADA"}</text><text x="${x}" y="${y+80}" text-anchor="middle" fill="#14213d" font-size="20" font-weight="700">${CITIES[i]}</text></g>`;
+  }else{const c=CAT[k];
+   h+=`<g class="cell"><rect x="${x-52}" y="${y-52}" width="104" height="104" rx="16" fill="${c.color}" stroke="#fff" stroke-width="4"/><text x="${x-40}" y="${y-28}" fill="${c.ink}" font-size="20" font-weight="700" opacity=".85">${i}</text><text x="${x}" y="${y+40}" text-anchor="middle" fill="${c.ink}" font-size="${k==="imp"?17:18}" font-weight="600">${c.label}</text>${icon(k,x,y,c.ink)}${CITIES[i]?`<text x="${x}" y="${y+76}" text-anchor="middle" fill="#55627a" font-size="17" font-weight="600">${CITIES[i]}</text>`:""}</g>`;
+  }});
+ G.teams.forEach((t,i)=>{h+=`<g class="tok" id="tok${i}"><circle class="halo" r="27" fill="#ffc72c" opacity=".0"/><circle r="20" fill="${TEAMC[i]}" stroke="#fff" stroke-width="4"/><text y="8" text-anchor="middle" fill="#fff" font-size="22" font-weight="700" font-family="Barlow Condensed">${i+1}</text></g>`});
+ s.innerHTML=h;placeTokens();
+}
+function icon(k,x,y,ink){
+ if(k==="pal")return `<text x="${x}" y="${y+12}" text-anchor="middle" fill="${ink}" font-size="34" font-weight="700">Aa</text>`;
+ if(k==="col")return `<g fill="none" stroke="${ink}" stroke-width="4"><rect x="${x-26}" y="${y-8}" width="26" height="18" rx="5"/><rect x="${x}" y="${y-8}" width="26" height="18" rx="5"/></g>`;
+ if(k==="com")return `<g fill="${ink}"><rect x="${x-24}" y="${y-10}" width="20" height="20" rx="3"/><rect x="${x+4}" y="${y-10}" width="20" height="20" rx="3"/><rect x="${x-6}" y="${y-2}" width="12" height="4"/></g>`;
+ if(k==="loc")return `<path d="M${x-24} ${y-14} h48 a6 6 0 0 1 6 6 v18 a6 6 0 0 1 -6 6 h-30 l-10 9 v-9 h-8 a6 6 0 0 1 -6 -6 v-18 a6 6 0 0 1 6 -6z" fill="none" stroke="${ink}" stroke-width="4"/>`;
+ return `<text x="${x}" y="${y+12}" text-anchor="middle" fill="${ink}" font-size="38" font-weight="700">!</text>`;
+}
+function placeTokens(){G.teams.forEach((t,i)=>{const el=$("tok"+i);if(!el)return;const [x,y]=xy(t.pos);const o=(t.pos===0||t.pos===LAST)?[(i-1)*33,16]:OFF[i];el.style.transform=`translate(${x+o[0]}px,${y+o[1]}px)`;el.classList.toggle("now",i===G.turn&&G.phase!=="over")})}
+
+function side(){
+ $("teams").innerHTML=G.teams.map((t,i)=>`<div class="team ${i===G.turn?"now":""}"><span class="badge" style="background:${TEAMC[i]}">${i+1}</span><div><div class="nm">${esc(t.name)}</div><div class="meta">Casilla ${t.pos} de ${LAST}${t.skip?" · pierde el próximo turno":""}</div><div class="bar"><i style="width:${Math.round(t.pos/LAST*100)}%"></i></div></div><div class="pts">${t.ok}<small>aciertos</small></div></div>`).join("");
+ $("turnName").textContent=G.teams[G.turn]?G.teams[G.turn].name:"—";
+ placeTokens();
+}
+function legend(){$("legend").innerHTML=["pal","col","com","loc","imp"].map(k=>`<div><span class="sw" style="background:${CAT[k].color}"></span>${CAT[k].name}</div>`).join("")}
+function die(n){const P={1:[[50,50]],2:[[28,28],[72,72]],3:[[26,26],[50,50],[74,74]],4:[[28,28],[72,28],[28,72],[72,72]],5:[[26,26],[74,26],[50,50],[26,74],[74,74]],6:[[28,24],[72,24],[28,50],[72,50],[28,76],[72,76]]};
+ $("die").innerHTML=`<svg viewBox="0 0 100 100" aria-label="Dado: ${n||"sin tirar"}">${(P[n]||[]).map(([x,y])=>`<circle cx="${x}" cy="${y}" r="9" fill="#0e1a2b"/>`).join("")}</svg>`}
+function toast(t){const el=$("toast");el.textContent=t;el.hidden=false;clearTimeout(toast.h);toast.h=setTimeout(()=>el.hidden=true,2600)}
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+
+async function roll(){
+ if(G.phase!=="roll")return;G.phase="moving";$("rollBtn").disabled=true;$("msg").textContent="";
+ const d=$("die");d.classList.remove("roll");void d.offsetWidth;d.classList.add("roll");
+ for(let k=0;k<6;k++){die(1+Math.floor(Math.random()*6));await wait(70)}
+ const n=1+Math.floor(Math.random()*6);die(n);
+ const t=G.teams[G.turn];t.prev=t.pos;$("msg").textContent=`${t.name} saca un ${n}.`;
+ await step(t,n);
+ if(t.pos>=LAST)return finish(G.turn);
+ land(t);
+}
+async function step(t,n){const dir=n>0?1:-1;for(let k=0;k<Math.abs(n);k++){t.pos=Math.max(0,Math.min(LAST,t.pos+dir));side();await wait(230);if(t.pos===LAST)break}}
+
+function land(t){
+ const k=CELLS[t.pos];
+ if(k==="imp"){const e=deck("imp");G.card={k,e};openCard();return}
+ const c=deck(k);G.card={k,q:c[0],a:c[1],x:c[2]||""};openCard();
+}
+function openCard(){
+ const {k}=G.card,c=CAT[k],t=G.teams[G.turn];
+ $("cardHd").style.background=c.color;$("cardHd").style.color=c.ink;
+ $("cardTitle").textContent=k==="imp"?G.card.e.t:c.name;
+ $("cardWho").textContent=`${t.name} · casilla ${t.pos}`;
+ $("sol").hidden=true;
+ if(k==="imp"){
+  $("cardTask").textContent="Imprevisto del viaje";$("cardQ").textContent=G.card.e.d;
+  $("timer").hidden=true;$("judge").hidden=true;$("fxBtns").hidden=false;$("keys").hidden=true;G.phase="fx";
+ }else{
+  $("cardTask").textContent=c.task;$("cardQ").innerHTML=G.card.q;
+  $("sol").innerHTML=`Solución: <b>${esc(G.card.a)}</b>${G.card.x?`<small>${esc(G.card.x)}</small>`:""}`;
+  $("judge").hidden=false;$("fxBtns").hidden=true;$("keys").hidden=false;$("solBtn").textContent="Ver solución";
+  G.phase="card";startTimer();
+ }
+ $("cardOv").hidden=false;(k==="imp"?$("fxBtn"):$("okBtn")).focus();
+}
+function startTimer(){
+ clearInterval(G.timer);const tm=$("timer");
+ if(!G.secs){tm.hidden=true;return}
+ tm.hidden=false;G.left=G.secs;paint();
+ G.timer=setInterval(()=>{G.left--;paint();if(G.left<=0){clearInterval(G.timer);$("tnum").textContent="¡Tiempo!"}},1000);
+}
+function paint(){$("tnum").textContent=G.left+" s";const b=$("tbar");b.style.width=(G.left/G.secs*100)+"%";b.classList.toggle("low",G.left<=10)}
+function closeCard(){clearInterval(G.timer);$("cardOv").hidden=true}
+
+function judge(ok){
+ if(G.phase!=="card")return;const t=G.teams[G.turn];closeCard();
+ if(ok){t.ok++;$("msg").textContent=`¡Bien! ${t.name} se queda en la casilla ${t.pos}.`}
+ else{t.pos=t.prev;$("msg").textContent=`${t.name} vuelve a la casilla ${t.pos}.`}
+ nextTurn();
+}
+async function applyFx(){
+ if(G.phase!=="fx")return;const t=G.teams[G.turn],e=G.card.e;closeCard();G.phase="moving";
+ if(e.fx==="skip"){t.skip=true;$("msg").textContent=`${t.name} pierde el próximo turno.`;return nextTurn()}
+ if(e.fx==="again"){$("msg").textContent=`${t.name} vuelve a tirar.`;G.phase="roll";$("rollBtn").disabled=false;side();$("rollBtn").focus();return}
+ await step(t,e.n);$("msg").textContent=`${t.name} ${e.n>0?"avanza":"retrocede"} hasta la casilla ${t.pos}.`;
+ if(t.pos>=LAST)return finish(G.turn);
+ nextTurn();
+}
+function nextTurn(){
+ let guard=0;
+ do{G.turn=(G.turn+1)%G.teams.length;const t=G.teams[G.turn];if(t.skip){t.skip=false;toast(`${t.name} pierde este turno`);continue}break}while(++guard<6);
+ G.phase="roll";$("rollBtn").disabled=false;side();$("rollBtn").focus();
+}
+function finish(winner){
+ G.phase="over";clearInterval(G.timer);$("cardOv").hidden=true;$("rollBtn").disabled=true;side();
+ const order=G.teams.map((t,i)=>({...t,i})).sort((a,b)=>(winner!=null&&a.i===winner?-1:winner!=null&&b.i===winner?1:0)||b.pos-a.pos||b.ok-a.ok);
+ $("winTitle").textContent=winner!=null?`¡${G.teams[winner].name} llega a Granada!`:"Fin del viaje";
+ $("winSub").textContent=winner!=null?"Primer equipo en llegar. Así queda la clasificación:":"Gana el equipo que ha llegado más lejos. Si hay empate, el que tiene más aciertos.";
+ $("rank").innerHTML=order.map((t,k)=>`<li><span class="pos">${k+1}.º</span><span class="badge" style="background:${TEAMC[t.i]}">${t.i+1}</span><span>${esc(t.name)}</span><span style="font-size:18px;color:#55627a">casilla ${t.pos} · ${t.ok} aciertos</span></li>`).join("");
+ $("winOv").hidden=false;$("againBtn").focus();
+}
+
+$("setupForm").onsubmit=e=>{e.preventDefault();
+ G.teams=["n1","n2","n3"].map((id,i)=>({name:$(id).value.trim()||`Equipo ${i+1}`,pos:0,prev:0,ok:0,skip:false}));
+ G.secs=+$("secs").value;G.turn=0;G.decks={};G.phase="roll";
+ $("setup").hidden=true;$("game").hidden=false;$("endBtn").hidden=false;
+ drawBoard();legend();die(0);side();$("msg").textContent="Pulsad «Tirar el dado» o la barra espaciadora.";$("rollBtn").focus();
+};
+$("rollBtn").onclick=roll;
+$("solBtn").onclick=()=>{const s=$("sol");s.hidden=!s.hidden;$("solBtn").textContent=s.hidden?"Ver solución":"Ocultar solución"};
+$("okBtn").onclick=()=>judge(true);
+$("koBtn").onclick=()=>judge(false);
+$("fxBtn").onclick=applyFx;
+$("rulesBtn").onclick=()=>{$("rulesOv").hidden=false;$("rulesClose").focus()};
+$("rulesClose").onclick=()=>$("rulesOv").hidden=true;
+$("endBtn").onclick=()=>{if(G.phase!=="over"&&G.phase!=="setup")finish(null)};
+$("againBtn").onclick=()=>{$("winOv").hidden=true;$("game").hidden=true;$("endBtn").hidden=true;$("setup").hidden=false;$("msg").textContent=""};
+document.addEventListener("keydown",e=>{
+ if(e.target.tagName==="INPUT"||e.target.tagName==="SELECT")return;
+ const k=e.key.toLowerCase();
+ if(!$("rulesOv").hidden&&k==="escape"){$("rulesOv").hidden=true;return}
+ if(G.phase==="roll"&&(k===" "||k==="enter")&&document.activeElement===document.body){e.preventDefault();roll()}
+ if(G.phase==="card"){if(k==="s")$("solBtn").click();if(k==="c")judge(true);if(k==="i")judge(false)}
+});
+}
+</script>
+</body>
+</html>
